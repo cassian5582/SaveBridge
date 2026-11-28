@@ -12,8 +12,8 @@
 cd "WITCH ON THE HOLY NIGHT"
 ```
 
-- **Windows：**安装 Python 3.10+（包含 Tcl/Tk），双击 `启动-Windows.bat`，或执行 `python app.py`。
-- **Linux：**安装 Python 3.10+，执行 `sh start-linux.sh`。图形界面需要 Tk；Debian / Ubuntu 的对应包为 `python3-tk`。
+- **Windows**：**安装 Python 3.10+**（包含 Tcl/Tk），双击 `启动-Windows.bat`，或执行 `python app.py`。
+- **Linux**：**安装 Python 3.10+**，执行 `sh start-linux.sh`。图形界面需要 Tk；Debian / Ubuntu 的对应包为 `python3-tk`。
 
 无桌面环境可直接使用命令行，不需要 Tk。
 
