@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 import sys
 import zipfile
+import contextlib
+import io
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from savebridge.codec import (decode_sdc, decode_dcfs, decode_state,
@@ -15,7 +17,10 @@ from savebridge.formats import (encode_sud, decode_sud, pc_files, switch_records
 from savebridge.forward import ForwardConverter, F_BITS, F_BYTES
 from savebridge.reverse import reconstruct, read_f
 from savebridge.profile import load_profile
-from savebridge.bridge import to_switch, to_pc
+from savebridge.bridge import convert, to_switch, to_pc
+from savebridge.automatic import detect_source
+from savebridge.defaults import new_switch_save, CONFIG_DEFAULTS
+from app import main
 
 FIXTURES = Path(__file__).parent/'fixtures'
 
@@ -145,6 +150,84 @@ class BridgeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'already exists'):
                 to_switch(pcdir, source, swdir)
             self.assertEqual((swdir/'savedata000').read_bytes(), before)
+
+    def make_pc_source(self, directory, slot=0):
+        path = Path(directory)/f'WitchOnTheHolyNight{slot:03}.sud'
+        path.write_bytes(encode_sud(self.native, b'$000000', '1_0', 1, 0x760, 0,
+                                    (2026, 1, 16, 19, 24, 28), slot))
+        return path
+
+    def test_default_system_has_no_progress(self):
+        data = new_switch_save()
+        self.assertEqual(len(CONFIG_DEFAULTS), 320)
+        self.assertEqual(struct.unpack_from('<I', data)[0], 0x10000)
+        self.assertEqual(struct.unpack_from('<h', data, 4+0x24)[0], -1)
+        self.assertEqual(struct.unpack_from('<h', data, 4+0x14)[0], 127)
+        self.assertEqual(data[324:], bytes(SIZE-324))
+
+    def test_detect_original_save_formats(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            pc = self.make_pc_source(root)
+            self.assertEqual(detect_source(pc)[1], 'pc-to-switch')
+            self.assertEqual(detect_source(root)[1], 'pc-to-switch')
+            archive = root/'UserData.zip'
+            with zipfile.ZipFile(archive, 'w') as z:z.write(pc, pc.name)
+            self.assertEqual(detect_source(archive)[1], 'pc-to-switch')
+            swdir = root/'Switch backup';swdir.mkdir()
+            sw = swdir/'savedata000';sw.write_bytes(new_switch_save())
+            self.assertEqual(detect_source(sw), (sw.resolve(), 'switch-to-pc'))
+            self.assertEqual(detect_source(swdir), (sw.resolve(), 'switch-to-pc'))
+
+    def test_single_input_both_directions_and_repeat_output(self):
+        with tempfile.TemporaryDirectory(prefix='one input ') as temp:
+            root = Path(temp);pc = self.make_pc_source(root)
+            original = pc.read_bytes()
+            report = convert(pc)
+            self.assertEqual(report['system_settings'], 'built-in-defaults')
+            output = Path(report['output_directory'])
+            self.assertEqual(output.parent, root)
+            sw = output/'savedata000';first = sw.read_bytes()
+            self.assertEqual(set(switch_records(first)), {0, 122})
+            self.assertEqual(struct.unpack_from('<h', first, 344)[0], 1)
+            self.assertEqual(first[984:5528], bytes(5528-984))
+            repeat = convert(pc)
+            self.assertNotEqual(repeat['output_directory'], str(output))
+            self.assertEqual(sw.read_bytes(), first)
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = main([str(sw)])
+            self.assertEqual(code, 0)
+            reverse = output/'savedata000-to-Windows'
+            self.assertEqual(set(pc_files(reverse)), {0, 130})
+            self.assertEqual(pc.read_bytes(), original)
+
+    def test_cli_single_path_needs_no_output_or_base(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source = self.make_pc_source(temp)
+            with contextlib.redirect_stdout(io.StringIO()) as log:
+                code = main([str(source)])
+            self.assertEqual(code, 0)
+            output = Path(temp)/(source.stem+'-to-Switch')
+            self.assertTrue((output/'savedata000').is_file())
+            self.assertIn(str(output).replace('\\', '\\\\'), log.getvalue())
+            with contextlib.redirect_stdout(io.StringIO()):
+                code = main(['to-switch', '--source', str(source)])
+            self.assertEqual(code, 0)
+            self.assertTrue(output.with_name(output.name+'-2').is_dir())
+
+    def test_quick_only_input_can_continue(self):
+        with tempfile.TemporaryDirectory() as temp:
+            report = convert(self.make_pc_source(temp, slot=120))
+            data = (Path(report['output_directory'])/'savedata000').read_bytes()
+            self.assertEqual(set(switch_records(data)), {120, 122})
+
+    def test_ambiguous_folder_and_unknown_input_are_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp);self.make_pc_source(root)
+            (root/'savedata000').write_bytes(new_switch_save())
+            with self.assertRaisesRegex(ValueError, 'both platforms'):detect_source(root)
+            unknown = root/'not-a-save';unknown.write_bytes(b'hello')
+            with self.assertRaisesRegex(ValueError, 'Unsupported original'):convert(unknown)
 
 
 if __name__ == '__main__':

@@ -2,7 +2,7 @@
 
 《魔法使之夜》（WITCH ON THE HOLY NIGHT）Windows / Switch 存档双向转换工具，提供图形界面和命令行，可使用 Python 3.10+ 在 Windows 和 Linux 上运行。
 
-当前版本：**0.2.0**。支持配置：Switch 标题 `0100751018DBA000` 的 **v0 基础版**及对应 Steam 构建。
+当前版本：**0.3.0**。只需选择原存档，程序自动识别转换方向和输出位置。支持配置：Switch 标题 `0100751018DBA000` 的 **v0 基础版**及对应 Steam 构建。
 
 ## 快速开始
 
@@ -21,21 +21,21 @@ cd "WITCH ON THE HOLY NIGHT"
 
 以下命令在程序目录运行。Linux 通常将 `python` 替换为 `python3`；Windows 也可以使用 `py -3`。
 
-Windows → Switch：
+只需提供原存档路径，程序会自动识别平台：
 
 ```sh
-python app.py to-switch --source "/path/UserData.zip" --base "/path/savedata000" --output "/path/new-switch-output"
+python app.py "/path/UserData.zip"
 ```
 
 Switch → Windows（实验）：
 
 ```sh
-python app.py to-pc --source "/path/savedata000" --output "/path/new-pc-output"
+python app.py "/path/savedata000"
 ```
 
-正向输入可使用 `UserData.zip`、`UserData` 文件夹或单个 `.sud`；需要一份 Switch 基础存档来保留系统设置及全局数据。反向可通过 `--template` 提供 Windows 参考档。
+正向输入可使用 `UserData.zip`、`UserData` 文件夹或单个 `.sud`；反向输入 `savedata000` 或包含它的文件夹。不需要另一端存档，Windows → Switch 使用内置默认系统设置。
 
-结果写入新目录，源存档只读。导入前备份当前游戏存档，并检查输出中的 `conversion_report.json`。
+结果自动写到原存档旁的 `原名-to-Switch` 或 `原名-to-Windows` 新目录；同名目录已存在时追加编号，源存档只读。也可使用 `--output` 指定其他位置。导入前备份当前游戏存档，并检查输出中的 `conversion_report.json`。
 
 完整操作、导入方法和格式限制见 [程序使用说明](WITCH%20ON%20THE%20HOLY%20NIGHT/README.md)。
 
@@ -43,7 +43,7 @@ python app.py to-pc --source "/path/savedata000" --output "/path/new-pc-output"
 
 - 正向转换基于已由用户确认可在 Switch 读档的实现，包含文字位置与首次启动标志修正。
 - 反向已实现 `.sud` 生成、结构检查和往返验证，**尚未在 Windows 游戏内验证读档**。
-- 已通过 12 项自动化测试和 29 条记录的往返检查。Linux 实机及图形界面的人工操作尚待验证。
+- 已通过 18 项自动化测试和 29 条记录的往返检查。Linux 实机及图形界面的人工操作尚待验证。
 - CG、已读、全局解锁、回溯历史及复杂效果未完整跨平台迁移；不同游戏版本需要匹配的兼容配置。
 
 详见 [验证记录](WITCH%20ON%20THE%20HOLY%20NIGHT/VALIDATION.md)。

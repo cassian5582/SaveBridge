@@ -3,8 +3,8 @@
   "python_3_10_syntax_check": true,
   "linux_runtime_tested": false,
   "gui_manually_tested": false,
-  "unit_tests": 12,
-  "unit_tests_passed": 12,
+  "unit_tests": 18,
+  "unit_tests_passed": 18,
   "full_source_pc_files": 39,
   "forward_output_records": 29,
   "reverse_output_records": 29,
@@ -23,11 +23,16 @@
     "parent",
     "BGM id"
   ],
-  "forward_matches_predecessor_except_G010": true,
   "reverse_manual_headers_verified_against_native": 25,
   "native_switch_reverse_with_template": 5,
   "native_pc_script_and_preview_mappings_verified": 45,
   "profile_switch_messages": 22257,
   "profile_reverse_messages": 21712,
-  "reverse_in_game_load_tested": false
+  "reverse_in_game_load_tested": false,
+  "version": "0.3.0",
+  "single_source_input_both_directions": true,
+  "automatic_platform_and_output": true,
+  "default_switch_system_has_no_user_progress": true,
+  "source_only_full_archive_records": 29,
+  "explicit_base_forward_matches_predecessor_except_G010": true
 }

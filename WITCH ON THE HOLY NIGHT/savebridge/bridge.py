@@ -6,6 +6,8 @@ from .formats import (BASE, STRIDE, SIZE, switch_records, page, record_date,
 from .forward import ForwardConverter, parse_layers
 from .profile import load_profile, digest
 from .reverse import reconstruct
+from .automatic import detect_source, default_output
+from .defaults import new_switch_save
 
 LIMITATIONS = [
     'Experimental snapshot conversion; reverse direction has not been loaded in the game.',
@@ -15,9 +17,11 @@ LIMITATIONS = [
 ]
 
 
-def to_switch(source, base, destination, profile_path=None, progress=None):
+def to_switch(source, base=None, destination=None, profile_path=None, progress=None):
     profile = load_profile(profile_path)
-    data = Path(base).read_bytes();switch_records(data)
+    data = Path(base).read_bytes() if base else new_switch_save()
+    switch_records(data)
+    destination = destination if destination is not None else default_output(source, 'pc-to-switch')
     original = pc_files(source)
     converted = {};failures = []
     converter = ForwardConverter(profile)
@@ -39,11 +43,15 @@ def to_switch(source, base, destination, profile_path=None, progress=None):
     output[BASE:] = bytes(len(output)-BASE)
     report = {'direction': 'pc-to-switch', 'profile': profile['id'],
               'converted': [], 'failed': failures, 'limitations': LIMITATIONS,
-              'switch_base_sha256': digest(data)}
+              'switch_base_sha256': digest(data),
+              'system_settings': 'supplied-base' if base else 'built-in-defaults',
+              'output_directory': str(Path(destination).resolve())}
     selected = {n: n for n in converted if n < 120}
     if 120 in converted:selected[120] = 120
     # Resume the newest actual save/autosave, excluding old quick comparison.
     candidates = [n for n in converted if n < 120 or 130 <= n <= 139]
+    if not candidates and 120 in converted:
+        candidates = [120]
     if candidates:
         selected[122] = max(candidates, key=lambda n: (sud_date(original[n]), -n))
     for slot, src in sorted(selected.items()):
@@ -64,8 +72,9 @@ def to_switch(source, base, destination, profile_path=None, progress=None):
     return report
 
 
-def to_pc(source, destination, profile_path=None, template_path=None, progress=None):
+def to_pc(source, destination=None, profile_path=None, template_path=None, progress=None):
     profile = load_profile(profile_path)
+    destination = destination if destination is not None else default_output(source, 'switch-to-pc')
     original = Path(source).read_bytes()
     records = switch_records(original)
     templates = {}
@@ -77,6 +86,7 @@ def to_pc(source, destination, profile_path=None, template_path=None, progress=N
             templates[(name, marker)] = raw
     report = {'direction': 'switch-to-pc', 'profile': profile['id'],
               'source_sha256': digest(original), 'converted': [], 'failed': [],
+              'output_directory': str(Path(destination).resolve()),
               'limitations': LIMITATIONS + ['PC previews are black placeholders; converted .sud files contain one state.']}
     files = {}
     slots = {n: n for n in records if n < 120}
@@ -105,3 +115,10 @@ def to_pc(source, destination, profile_path=None, template_path=None, progress=N
     report['converted_records'] = len(files)
     write_output(destination, files, report)
     return report
+
+
+def convert(source, destination=None, profile_path=None, progress=None):
+    source, direction = detect_source(source)
+    if direction == 'pc-to-switch':
+        return to_switch(source, destination=destination, profile_path=profile_path, progress=progress)
+    return to_pc(source, destination=destination, profile_path=profile_path, progress=progress)
